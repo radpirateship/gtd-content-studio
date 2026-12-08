@@ -191,11 +191,15 @@ export async function POST(req: NextRequest) {
         'anthropic-version': '2023-06-01',
       },
       body: JSON.stringify({
-        model: 'claude-sonnet-4-6',
-        max_tokens: maxTokens,
+        model: 'claude-sonnet-5-5',
+        max_tokens: Math.ceil((maxTokens) * 1.3),
+        thinking: { type: "between_tools" },
         system: SYSTEM_PROMPT,
         tools: [TOOL],
-        tool_choice: { type: 'tool', name: 'submit_ideas' },
+        // Sonnet 5.5 rejects forced tool_choice (type 'tool'/'any'). The system
+        // prompt already tells the model to call submit_ideas once, and the
+        // text-extract fallback below catches the rare turn where it doesn't.
+        tool_choice: { type: 'auto' },
         messages,
       }),
     })

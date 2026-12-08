@@ -83,7 +83,7 @@ export async function callAI(
     );
   }
 
-  const model = options?.model ?? process.env.AI_MODEL ?? "claude-sonnet-4-6";
+  const model = options?.model ?? process.env.AI_MODEL ?? "claude-sonnet-5-5";
   const maxTokens = options?.maxTokens ?? 4096;
   // Large generations (long articles, comparison tables) can take well over the
   // default 90s. Callers can raise this; the route's maxDuration must cover it.
@@ -105,7 +105,8 @@ export async function callAI(
         },
         body: JSON.stringify({
           model,
-          max_tokens: maxTokens,
+          max_tokens: Math.ceil((maxTokens) * 1.3),
+          thinking: { type: "between_tools" },
           system: systemPrompt,
           messages: [{ role: "user", content: userPrompt }],
         }),
@@ -140,7 +141,7 @@ export async function callAI(
         console.warn(`[ai] Response truncated at max_tokens=${maxTokens} (model ${model}). Consider a higher limit.`);
       }
 
-      const rawText: string = data.content?.[0]?.text || "";
+      const rawText: string = data.content?.find((b: { type: string }) => b.type === "text")?.text || "";
       const cleaned = stripReasoning(rawText);
       if (cleaned !== rawText.trim()) {
         console.warn(`[ai] Stripped leaked reasoning from response (${rawText.length} -> ${cleaned.length} chars).`);
@@ -181,7 +182,7 @@ export async function callAIFull(
   if (!apiKey) {
     throw new Error("ANTHROPIC_API_KEY is not set. Set it in Vercel -> Settings -> Environment Variables.");
   }
-  const model = options?.model ?? process.env.AI_MODEL ?? "claude-sonnet-4-6";
+  const model = options?.model ?? process.env.AI_MODEL ?? "claude-sonnet-5-5";
   const maxTokens = options?.maxTokens ?? 4096;
   const timeoutMs = options?.timeoutMs ?? CALLFULL_TIMEOUT_MS;
 
@@ -193,7 +194,7 @@ export async function callAIFull(
       response = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
-        body: JSON.stringify({ model, max_tokens: maxTokens, system: systemPrompt, messages: [{ role: "user", content: userPrompt }] }),
+        body: JSON.stringify({ model, max_tokens: Math.ceil(maxTokens * 1.3), thinking: { type: "between_tools" }, system: systemPrompt, messages: [{ role: "user", content: userPrompt }] }),
         signal: controller.signal,
       });
     } catch (err: unknown) {
@@ -217,7 +218,7 @@ export async function callAIFull(
       throw new Error(msg);
     }
     const data = await response.json();
-    const text = stripReasoning(data.content?.[0]?.text || "");
+    const text = stripReasoning(data.content?.find((b: { type: string }) => b.type === "text")?.text || "");
     const stopReason = data.stop_reason || "unknown";
     const truncated = stopReason === "max_tokens";
     if (truncated) console.warn(`[ai] callAIFull response TRUNCATED at max_tokens=${maxTokens}.`);

@@ -294,8 +294,9 @@ export async function POST(req: NextRequest) {
         "anthropic-version": "2023-06-01",
       },
       body: JSON.stringify({
-        model: "claude-sonnet-4-6",
-        max_tokens: 2048,
+        model: "claude-sonnet-5-5",
+        max_tokens: 2700,
+        thinking: { type: "between_tools" },
         system,
         messages: currentMessages,
         tools: TOOLS,
